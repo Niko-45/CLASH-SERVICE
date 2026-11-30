@@ -147,6 +147,7 @@ async def use_promo(code, uid):
 M = {
     "tg": {
         "new": "📥 Дархости нав #{id} · {name} · @{user}\nБарномаро кушоед.",
+        "new_fixed": "📥 Фармоиши нав #{id} · {name} · {opt} · {price} сомонӣ\nНархи тайёр, интизори пардохт. @{user}",
         "price": "Нархи фармоиши #{id}: {price} сомонӣ{hours}. Барномаро кушоед ва тасдиқ кунед.",
         "hours": ", муддат: тақрибан {h} соат",
         "accepted": "Фармоиши #{id}: клиент нархро қабул кард. Интизори пардохт.",
@@ -169,6 +170,7 @@ M = {
     },
     "ru": {
         "new": "📥 Новый заказ #{id} · {name} · @{user}\nОткройте приложение.",
+        "new_fixed": "📥 Новый заказ #{id} · {name} · {opt} · {price} сомони\nФикс. цена, ждём оплату. @{user}",
         "price": "Цена заказа #{id}: {price} сомони{hours}. Откройте приложение и подтвердите.",
         "hours": ", срок: около {h} ч",
         "accepted": "Заказ #{id}: клиент принял цену. Ждём оплату.",
@@ -481,7 +483,7 @@ async def create(req):
     b, u, adm = await ctx(req)
     if not adm:
         hit(u["id"], "create", 6, 3600)
-    async with user_lock(u["id"]):  # як клиент: ҳар дафъа як дархост (пахши дукарата ва ҳамзамонӣ)
+    async with user_lock(u["id"]):  # як клиент: ҳар дафъа як дархост
         sv = next((x for x in await get_services() if x["key"] == b.get("service")), None)
         if not sv or not sv["active"]:
             raise web.HTTPBadRequest()
@@ -501,11 +503,19 @@ async def create(req):
         img = b.get("image")
         if img and not ok_img(img, 3_000_000):
             raise web.HTTPBadRequest()
+        opt = None  # нархи тайёр (интихоб аз рӯйхати админ): бе дархости нарх, якбора ба пардохт
+        if b.get("option") is not None:
+            try:
+                opt = (sv.get("options") or [])[int(b["option"])]
+                int(opt["price"])
+            except (ValueError, IndexError, TypeError, KeyError):
+                raise web.HTTPBadRequest()
+            data["Нархи тайёр / Фикс. цена"] = str(opt["label"])[:150]
         since = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
         dup = await sb("GET", "orders", {"select": "id,data", "user_id": f"eq.{u['id']}",
                                          "service": f"eq.{sv['key']}", "created_at": f"gte.{since}"})
         if any(d["data"] == data for d in dup):
-            return OK()  # ҳамон дархост аллакай сабт шуд
+            return web.json_response({"ok": True, "id": dup[0]["id"]})
         disc = max(int(row.get("discount") or 0), int(row.get("loyalty_pct") or 0))
         code = str(b.get("promo") or "").strip().upper()[:30]
         if code:
@@ -517,15 +527,20 @@ async def create(req):
             if not await use_promo(code, u["id"]):
                 raise web.HTTPBadRequest(text="promo")
             disc = max(disc, int(pr[0]["pct"]))
-        est = estimate(sv, data)  # бе тахфиф
-        o = (await sb("POST", "orders", None, {"user_id": u["id"], "service": sv["key"], "data": data,
-                                               "note": note, "has_image": bool(img), "est_price": est,
-                                               "disc_pct": disc}))[0]
+        rec = {"user_id": u["id"], "service": sv["key"], "data": data, "note": note,
+               "has_image": bool(img), "est_price": estimate(sv, data), "disc_pct": disc}
+        if opt:
+            base = int(opt["price"])
+            rec.update({"status": "unpaid", "base_price": base, "est_price": base,
+                        "price": max(1, (base * (100 - disc) + 50) // 100),
+                        "hours": float(opt.get("hours") or 0) or None})
+        o = (await sb("POST", "orders", None, rec))[0]
         if img:
             await sb("POST", "order_images", None, {"order_id": o["id"], "data": img})
-    await tellk(ADMIN_ID, "new", id=o["id"], name=nm(sv["name"], await lang_of(ADMIN_ID)),
-                user=u.get("username", "-"))
-    return OK()
+    await tellk(ADMIN_ID, "new_fixed" if opt else "new", id=o["id"],
+                name=nm(sv["name"], await lang_of(ADMIN_ID)), user=u.get("username", "-"),
+                opt=(opt or {}).get("label", ""), price=o.get("price"))
+    return web.json_response({"ok": True, "id": o["id"]})
 
 
 @routes.post("/api/orders/image")
@@ -834,9 +849,26 @@ async def services_save(req):
             if role:
                 item["role"] = role
             fields.append(item)
+    options = []
+    for x in (b.get("options") or [])[:30]:
+        if not isinstance(x, dict):
+            continue
+        lb = str(x.get("label", "")).strip()[:60]
+        try:
+            pr_ = int(float(x.get("price")))
+        except (TypeError, ValueError):
+            pr_ = 0
+        try:
+            hh = max(0.0, min(1000.0, float(x.get("hours") or 0)))
+        except (TypeError, ValueError):
+            hh = 0.0
+        col = str(x.get("color") or "").strip().lower()
+        if lb and pr_ > 0:
+            options.append({"label": lb, "price": pr_, **({"hours": hh} if hh else {}),
+                            **({"color": col} if col in ("gold", "green", "blue", "purple", "red", "teal") else {})})
     row = {"key": key or "s" + str(int(time.time())), "name": name,
            "icon": str(b.get("icon") or "").strip()[:8] or "🛠️", "price": pr, "fields": fields,
-           "unit_price": unit, "acc": bool(b.get("acc")), "active": bool(b.get("active"))}
+           "unit_price": unit, "options": options, "acc": bool(b.get("acc")), "active": bool(b.get("active"))}
     if not exists:
         row["sort"] = 100
     img = b.get("image")
