@@ -31,7 +31,7 @@ if SB_KEY.startswith("eyJ"):
     HDR["Authorization"] = "Bearer " + SB_KEY
 IMG = re.compile(r"data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+")
 OPEN = "(new,priced,unpaid,checking,working)"
-SETTING_KEYS = ("pay_info", "rules", "busy", "max_open", "hours", "away", "channel", "storage_chat")
+SETTING_KEYS = ("pay_info", "rules", "busy", "max_open", "hours", "away", "channel", "storage_chat", "pay_code")
 AWAY = ("Ҳоло берун аз соатҳои кориям. Дар соатҳои корӣ ҷавоб медиҳам. / "
         "Сейчас нерабочее время. Отвечу в рабочие часы.")
 
@@ -890,7 +890,7 @@ async def settings(req):
     q = cache_get("queue", 10)
     if q is None:
         q = cache_set("queue", len(await sb("GET", "orders", {"select": "id", "status": "in.(unpaid,checking,working)", "limit": "1000"})))
-    keys = SETTING_KEYS if adm else ("pay_info", "rules", "busy", "hours")
+    keys = SETTING_KEYS if adm else ("pay_info", "rules", "busy", "hours", "pay_code")
     out = {k: s.get(k, "") for k in keys}
     out["queue"] = q
     return web.json_response(out)
@@ -1154,7 +1154,8 @@ async def paymethods_save(req):
     row = {"title": title, "country": str(b.get("country", "")).strip()[:30],
            "currency": str(b.get("currency") or "сомонӣ").strip()[:12], "rate": rate if rate > 0 else 1.0,
            "details": str(b.get("details", "")).strip()[:600], "active": bool(b.get("active", True)),
-           "icon": str(b.get("icon") or "").strip()[:8] or "💳"}
+           "icon": str(b.get("icon") or "").strip()[:8] or "💳",
+           "use_code": bool(b.get("use_code", True))}
     img = b.get("image")
     if img:
         if not ok_img(img, 150_000):
