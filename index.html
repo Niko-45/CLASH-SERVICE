@@ -688,7 +688,7 @@ async function refresh(){
    if(nw&&(!old||old.status!=nw.status||old.price!=nw.price||old.hours!=nw.hours||old.reviewed!=nw.reviewed))detail(+dt.dataset.id)}
  }catch(e){}
 }
-setInterval(refresh,10000);
+setInterval(refresh,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 home();
 </script></body></html>
