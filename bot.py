@@ -451,21 +451,36 @@ async def me(req):
 @routes.post("/api/orders")
 async def orders(req):
     b, u, adm = await ctx(req)
-    p = {"select": "*,users(name,username,banned,loyalty_pct)", "order": "id.desc", "limit": "500"}
+    p = {
+        "select": "*,users(name,username,banned,loyalty_pct)",
+        "order": "id.desc",
+        "limit": "120" if adm else "100",
+    }
     if not adm:
         p["user_id"] = f"eq.{u['id']}"
     rows = await sb("GET", "orders", p)
     rv_t = _nop() if adm else sb("GET", "reviews", {"select": "order_id", "user_id": f"eq.{u['id']}"})
-    ms_t = sb("GET", "messages", {"select": "order_id,id,sender_id",
-                                  "order_id": "in.(" + ",".join(str(o["id"]) for o in rows) + ")",
-                                  "limit": "20000"}) if rows else _nop()
-    dn_t = sb("GET", "orders", {"select": "user_id,price", "status": "eq.done", "limit": "20000"}) if adm else _nop()
+    order_ids = [str(o["id"]) for o in rows[:60]]
+    ms_t = (
+        sb("GET", "messages", {
+            "select": "order_id,id,sender_id",
+            "order_id": "in.(" + ",".join(order_ids) + ")",
+            "limit": "3000",
+        })
+        if order_ids
+        else _nop()
+    )
+    stats = cache_get("admin_stats", 120) if adm else None
+    need_stats = adm and stats is None
+    dn_t = sb("GET", "orders", {"select": "user_id,price", "status": "eq.done", "limit": "5000"}) if need_stats else _nop()
     rv, ms, dn = await asyncio.gather(rv_t, ms_t, dn_t)
-    stats = {}
-    for r in dn:
-        x = stats.setdefault(str(r["user_id"]), {"done": 0, "sum": 0})
-        x["done"] += 1
-        x["sum"] += r["price"] or 0
+    if need_stats:
+        stats = {}
+        for r in dn:
+            x = stats.setdefault(str(r["user_id"]), {"done": 0, "sum": 0})
+            x["done"] += 1
+            x["sum"] += r["price"] or 0
+        cache_set("admin_stats", stats)
     ids = {r["order_id"] for r in rv}
     by = {}
     for m in ms:
@@ -473,9 +488,11 @@ async def orders(req):
     for o in rows:
         o["reviewed"] = o["id"] in ids
         read = (o.get("admin_read_id") if adm else o.get("client_read_id")) or 0
-        o["unread"] = sum(1 for m in by.get(o["id"], [])
-                          if m["id"] > read and m["sender_id"] not in (u["id"], 0))
-    return web.json_response({"orders": rows, "stats": stats})
+        o["unread"] = sum(
+            1 for m in by.get(o["id"], [])
+            if m["id"] > read and m["sender_id"] not in (u["id"], 0)
+        )
+    return web.json_response({"orders": rows, "stats": stats or {}})
 
 
 @routes.post("/api/orders/create")
