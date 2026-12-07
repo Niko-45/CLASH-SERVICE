@@ -414,7 +414,7 @@ function form(k){
   if(!om&&(me.tag||me.clan_tag)&&s.fields.some(f=>f.type!="number"&&/клан|тег|tag|игрок|бозингар/i.test(f.label)&&!/town|hall/i.test(f.label))){
   const b=document.createElement("span");b.className="chip";b.style.cssText="display:inline-block;margin-bottom:8px";b.textContent=t("fillProf");b.onclick=()=>fillFromProf(k);
   const f0=g("f_0");if(f0&&f0.previousElementSibling)f0.previousElementSibling.before(b);
- },
+ }
 }
 async function send(k){
  const s=SVC[k],ops=s.options||[],om=ops.length&&FM=="opt",data={};
