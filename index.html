@@ -312,6 +312,7 @@ const slaTag=o=>{if(!me.admin||(o.status!="new"&&o.status!="checking"))return"";
 const payCode=o=>"QY-"+(+o.id);
 const clientCard=o=>{const s=UST[o.user_id]||{done:0,sum:0,bad:0},l=+(o.users&&o.users.loyalty_pct)||0;
  return `<div class="card" style="cursor:default;margin-top:10px"><div class="row"><b>${s.done>=5?"🎖 ":""}✔ ${s.done} ${t("doneCnt")}${s.bad?` · <span style="color:var(--bad)">✕ ${s.bad}</span>`:""}</b><span class="gold">${s.sum} ${t("som")}</span></div><label style="margin-top:10px">${t("loyal")}</label><div class="send" style="position:static;padding:0;background:none"><input id="lp" type="number" min="0" max="50" value="${l}"><button class="sb" style="width:auto;padding:0 18px;font-size:14px;font-weight:800" onclick="setLoyal(${+o.user_id})">OK</button></div></div>`};
+const todo=o=>me.admin?(o.status=="new"||o.status=="checking"):(o.status=="priced"||o.status=="unpaid"||(o.status=="done"&&!o.reviewed));
 const nav=k=>{
  const nb=orders.filter(o=>todo(o)||o.unread>0).length;
  const L=[["o","home",nb],["a","ann",0]];
