@@ -167,6 +167,8 @@ M = {
         "remind_unpaid": "⏰ Фармоиши #{id}: пардохт интизор аст. Квитансияро бор кунед.",
         "auto_cancel": "Фармоиши #{id} бекор шуд, чунки ҷавоб нарасид. Метавонед фармоиши нав диҳед.",
         "ref_reward": "🎁 Дӯсти шумо аввалин фармоишро анҷом дод. Шумо 10% тахфиф гирифтед!",
+      "warn_cancel": "⚠️ Фармоиши #{id} ба зудӣ худкор бекор мешавад, агар ҷавоб надиҳед.",
+        "time_done": "⏳ Мӯҳлати тахминии фармоиши #{id} тамом шуд. Санҷед ё анҷом диҳед.",
     },
     "ru": {
         "new": "📥 Новый заказ #{id} · {name} · @{user}\nОткройте приложение.",
@@ -190,6 +192,8 @@ M = {
         "remind_unpaid": "⏰ Заказ #{id}: ждём оплату. Загрузите квитанцию.",
         "auto_cancel": "Заказ #{id} отменён, так как не было ответа. Можно сделать новый заказ.",
         "ref_reward": "🎁 Ваш друг выполнил первый заказ. Вам скидка 10%!",
+      "warn_cancel": "⚠️ Заказ #{id} скоро отменится автоматически, если не будет ответа.",
+        "time_done": "⏳ Расчётное время заказа #{id} истекло. Проверьте или завершите.",
     },
 }
 LANG = {}
@@ -472,14 +476,25 @@ async def orders(req):
     )
     stats = cache_get("admin_stats", 120) if adm else None
     need_stats = adm and stats is None
-    dn_t = sb("GET", "orders", {"select": "user_id,price", "status": "eq.done", "limit": "5000"}) if need_stats else _nop()
+    dn_t = (
+        sb("GET", "orders", {
+            "select": "user_id,price,status",
+            "status": "in.(done,cancelled,rejected)",
+            "limit": "5000",
+        })
+        if need_stats
+        else _nop()
+    )
     rv, ms, dn = await asyncio.gather(rv_t, ms_t, dn_t)
     if need_stats:
         stats = {}
         for r in dn:
-            x = stats.setdefault(str(r["user_id"]), {"done": 0, "sum": 0})
-            x["done"] += 1
-            x["sum"] += r["price"] or 0
+            x = stats.setdefault(str(r["user_id"]), {"done": 0, "sum": 0, "bad": 0})
+            if r["status"] == "done":
+                x["done"] += 1
+                x["sum"] += r["price"] or 0
+            else:
+                x["bad"] += 1
         cache_set("admin_stats", stats)
     ids = {r["order_id"] for r in rv}
     by = {}
@@ -493,8 +508,6 @@ async def orders(req):
             if m["id"] > read and m["sender_id"] not in (u["id"], 0)
         )
     return web.json_response({"orders": rows, "stats": stats or {}})
-
-
 @routes.post("/api/orders/create")
 async def create(req):
     b, u, adm = await ctx(req)
@@ -1219,9 +1232,19 @@ async def background():
                     await sb("PATCH", "orders", {"id": f"eq.{o['id']}"},
                              {"status": "cancelled", "cancel_reason": "Auto: no reply / ҷавоб нарасид"})
                     await tellk(o["user_id"], "auto_cancel", id=o["id"])
-                elif age > timedelta(hours=24) and not o["reminded"]:
+                elif age > timedelta(hours=36) and not o.get("reminded"):
+                    await sb("PATCH", "orders", {"id": f"eq.{o['id']}"}, {"reminded": True})
+                    await tellk(o["user_id"], "warn_cancel", id=o["id"])
+                elif age > timedelta(hours=24) and not o.get("reminded"):
                     await sb("PATCH", "orders", {"id": f"eq.{o['id']}"}, {"reminded": True})
                     await tellk(o["user_id"], "remind_priced" if o["status"] == "priced" else "remind_unpaid", id=o["id"])
+            for w in await sb("GET", "orders", {"select": "id,hours,started_at", "status": "eq.working", "limit": "200"}):
+                if w.get("hours") and w.get("started_at"):
+                    if now - ts(w["started_at"]) > timedelta(hours=float(w["hours"])):
+                        al = await sb("GET", "audit_log", {"select": "id", "action": "eq.eta_done", "order_id": f"eq.{w['id']}", "limit": "1"})
+                        if not al:
+                            await tellk(ADMIN_ID, "time_done", id=w["id"])
+                            await audit(0, "eta_done", w["id"], "hours elapsed")
             if await store_chat():
                 cut3 = (now - timedelta(days=3)).isoformat()
                 for o in await sb("GET", "orders", {"select": "id", "status": "eq.done", "archived": "eq.false",
@@ -1242,6 +1265,7 @@ async def background():
         except Exception as e:
             print("background:", e)
         await asyncio.sleep(1800)
+      
 
 
 @web.middleware
