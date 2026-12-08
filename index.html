@@ -384,7 +384,8 @@ function listView(){
  const c=k=>orders.filter(o=>grp(o)==k).length;
  const chips=[["all",t("f_all"),orders.length],["new",t("f_new"),c("new")],["run",t("f_run"),c("run")],["done",t("f_done"),c("done")]];
  const bz=SET.busy=="1",qn=+SET.queue||0;
- A.innerHTML=nav("o")+`<h2>${me.admin?t("admin"):t("hello")+" "+esc(me.name)}</h2>`+
+ const admBar=me.admin?`<div class="chips" style="margin-bottom:10px"><span class="chip" onclick="flt='new';listView()">🆕 Нав: ${orders.filter(o=>o.status=='new').length}</span><span class="chip" style="border-color:var(--gold)" onclick="flt='run';listView()">💳 Чек: ${orders.filter(o=>o.status=='checking').length}</span><span class="chip" onclick="flt='run';listView()">⚙️ Дар кор: ${orders.filter(o=>o.status=='working').length}</span></div>`:"";
+ A.innerHTML=nav("o")+`<h2>${me.admin?t("admin"):t("hello")+" "+esc(me.name)}</h2>`+admBar+
   (!me.admin&&bz?`<div class="card" style="cursor:default;border-left:4px solid var(--bad)">${t("busy")}</div>`:"")+
   (!me.admin&&qn?`<p class="mut">${t("queue")} ${qn}</p>`:"")+
   `<input id="q" placeholder="${t("search")}" value="${esc(qs)}" oninput="qs=this.value;g('lst').innerHTML=lstHTML()" style="margin-bottom:10px">`+
