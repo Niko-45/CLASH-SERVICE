@@ -585,14 +585,19 @@ async function prof(){
 }
   const vipBadge=n=>n>=10?"🥇 Афсонаи VIP":n>=5?"🥈 Устоди клан":n>=1?"🥉 Боэътимод":"🌱 Навкор";
 async function spinLuck(){
- try{
-  const r=await api("/api/luck");
-  if(r.ok)tg.showAlert("🎉 "+r.code+" (−"+r.pct+"%, 3 рӯз)");
- }catch(e){
+ let r;
+ try{r=await api("/api/luck")}
+ catch(e){
   if(e.message=="429"){
    let h="";try{h=" ("+JSON.parse(e.msg).wait_hours+" "+t("hrs")+")"}catch(_){}
    toast("⏳ Баъдтар кӯшиш кунед"+h,1);
-  }else toast(errTxt(e),1);
+  }else toast("Хато"+(e.message&&/^\d{3}$/.test(e.message)?" ("+e.message+")":" (шабака/сервер)")+(e.msg?" "+String(e.msg).slice(0,80):""),1);
+  return;
+ }
+ if(r&&r.ok){
+  const m="🎉 "+r.code+" (−"+r.pct+"%, 3 рӯз)";
+  try{await navigator.clipboard.writeText(r.code)}catch(_){}
+  try{tg.showAlert(m)}catch(_){toast(m)}
  }
 }
 function profEdit(){
