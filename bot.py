@@ -145,6 +145,47 @@ async def use_promo(code, uid):
     return False
 
 
+DEFAULT_LUCK_PRIZES = [
+    {"title": "5% скидка (3 рӯз)", "kind": "discount_days", "val": 5, "dur": 3, "chance": 45, "qty": 0},
+    {"title": "50% скидка (1 фармоиш)", "kind": "discount_once", "val": 50, "dur": 1, "chance": 10, "qty": 5},
+    {"title": "TH19 стена бепул", "kind": "free_gift", "val": 0, "dur": 7, "chance": 15, "qty": 3},
+    {"title": "10% скидка (24 соат)", "kind": "discount_hours", "val": 10, "dur": 24, "chance": 30, "qty": 0},
+]
+
+
+async def get_luck_prizes():
+    st = await get_settings()
+    raw = st.get("luck_prizes")
+    if raw:
+        try:
+            arr = json.loads(raw)
+            if isinstance(arr, list) and arr:
+                return arr
+        except Exception:
+            pass
+    return DEFAULT_LUCK_PRIZES
+
+
+async def get_user_luck(uid):
+    rows = await sb("GET", "settings", {"key": f"eq.luck_u_{uid}"})
+    if not rows or not rows[0].get("value"):
+        return None
+    try:
+        d = json.loads(rows[0]["value"])
+        now = datetime.now(timezone.utc)
+        if d.get("exp") and ts(d["exp"]) <= now:
+            return None
+        if d.get("kind") == "discount_once" and int(d.get("uses_left", 0)) <= 0:
+            return None
+        return d
+    except Exception:
+        return None
+
+
+async def set_user_luck(uid, payload):
+    await sb("POST", "settings", {"on_conflict": "key"},
+             [{"key": f"luck_u_{uid}", "value": json.dumps(payload, ensure_ascii=False)}])
+
 M = {
     "tg": {
         "new": "📥 Дархости нав #{id} · {name} · @{user}\nБарномаро кушоед.",
@@ -448,44 +489,124 @@ async def me(req):
         LANG[u["id"]] = lg
         if row.get("lang") != lg:
             await sb("PATCH", "users", {"id": f"eq.{u['id']}"}, {"lang": lg})
+    lk = await get_user_luck(u["id"])
     return web.json_response({"id": u["id"], "name": row.get("name") or u.get("first_name", ""), "admin": adm,
                               "tag": row.get("tag") or "", "clan_tag": row.get("clan_tag") or "",
-                              "discount": row.get("discount") or 0, "loyalty": row.get("loyalty_pct") or 0, "bot": BOT_NAME})
-
+                              "discount": row.get("discount") or 0, "loyalty": row.get("loyalty_pct") or 0,
+                              "luck": lk, "bot": BOT_NAME})
 @routes.post("/api/luck")
 async def luck(req):
     b, u, adm = await ctx(req)
-    try:
-        recent = await sb("GET", "audit_log", {
-            "select": "at",
-            "actor": f"eq.{u['id']}",
-            "action": "eq.luck_spin",
-            "order": "id.desc",
-            "limit": "1",
-        })
-        now = datetime.now(timezone.utc)
-        last = None
-        if recent:
-            try:
-                last = ts(re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], recent[0]["at"]))
-            except Exception:
-                last = None
-        if last and now - last < timedelta(days=3):
-            left_h = max(1, int((timedelta(days=3) - (now - last)).total_seconds() // 3600))
-            return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
-        pct = random.choice([3, 5, 5, 8])
-        code = f"LUCK{u['id']}{random.randint(10, 99)}"
-        exp = (now + timedelta(days=3)).isoformat()
-        await sb("POST", "promos", None, {"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp})
-        await audit(u["id"], "luck_spin", None, f"{code}:{pct}%")
-        return web.json_response({"ok": True, "code": code, "pct": pct})
-    except web.HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return web.Response(status=500, text=("luck: " + repr(e))[:200])
+    recent = await sb("GET", "audit_log", {
+        "select": "at",
+        "actor": f"eq.{u['id']}",
+        "action": "eq.luck_spin",
+        "order": "id.desc",
+        "limit": "1",
+    })
+    now = datetime.now(timezone.utc)
+    last = None
+    if recent:
+        try:
+            last = ts(re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], recent[0]["at"]))
+        except Exception:
+            last = None
+    if last and now - last < timedelta(days=3):
+        left_h = max(1, int((timedelta(days=3) - (now - last)).total_seconds() // 3600))
+        return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
 
+    prizes = await get_luck_prizes()
+    pool = [p for p in prizes if float(p.get("chance", 0)) > 0 and (int(p.get("qty") or 0) == 0 or int(p.get("qty") or 0) > 0)]
+    if not pool:
+        raise web.HTTPBadRequest(text="no_prizes")
+
+    tot = sum(float(p.get("chance", 0)) for p in pool)
+    r = random.uniform(0, tot)
+    acc = 0.0
+    idx = len(pool) - 1
+    for i, p in enumerate(pool):
+        acc += float(p.get("chance", 0))
+        if r <= acc:
+            idx = i
+            break
+    chosen = dict(pool[idx])
+    # Агар лимити миқдор дошта бошад, дар база 1 то кам мекунем
+    qty = int(chosen.get("qty") or 0)
+    if qty > 0:
+        chosen["qty"] = qty - 1
+        # Навсозии рӯйхати призҳо дар база
+        full = await get_luck_prizes()
+        for item in full:
+            if item.get("title") == chosen.get("title") and int(item.get("qty") or 0) > 0:
+                item["qty"] = int(item["qty"]) - 1
+                break
+        await sb("POST", "settings", {"on_conflict": "key"},
+                 [{"key": "luck_prizes", "value": json.dumps(full, ensure_ascii=False)}])
+        _c.clear()
+
+    kind = chosen.get("kind") or "discount_days"
+    dur = max(1, int(chosen.get("dur") or 1))
+    pct = max(0, min(90, int(chosen.get("val") or 0)))
+    exp = None
+    uses_left = 0
+    if kind == "discount_days":
+        exp = (now + timedelta(days=dur)).isoformat()
+    elif kind == "discount_hours":
+        exp = (now + timedelta(hours=dur)).isoformat()
+    elif kind == "discount_once":
+        uses_left = 1
+        exp = (now + timedelta(days=30)).isoformat()
+    elif kind == "free_gift":
+        exp = (now + timedelta(days=dur)).isoformat()
+
+    user_luck = {
+        "title": str(chosen.get("title") or "Приз")[:80],
+        "kind": kind,
+        "pct": pct,
+        "exp": exp,
+        "uses_left": uses_left,
+    }
+    await set_user_luck(u["id"], user_luck)
+    await audit(u["id"], "luck_spin", None, f"{user_luck['title']} ({kind})")
+    return web.json_response({"ok": True, "luck": user_luck})
+
+
+@routes.post("/api/luck/prizes")
+async def luck_prizes_api(req):
+    b, u, adm = await ctx(req)
+    if not adm:
+        raise web.HTTPForbidden()
+    return web.json_response({"items": await get_luck_prizes()})
+
+
+@routes.post("/api/luck/save")
+async def luck_save_api(req):
+    b, u, adm = await ctx(req)
+    if not adm:
+        raise web.HTTPForbidden()
+    items = b.get("items") or []
+    clean = []
+    for x in items[:30]:
+        if not isinstance(x, dict):
+            continue
+        title = str(x.get("title") or "").strip()[:80]
+        kind = str(x.get("kind") or "discount_days").strip()
+        if kind not in ("discount_days", "discount_hours", "discount_once", "free_gift"):
+            kind = "discount_days"
+        try:
+            val = max(0, min(90, int(x.get("val") or 0)))
+            dur = max(1, min(365, int(x.get("dur") or 1)))
+            chance = max(0.0, min(10000.0, float(x.get("chance") or 0)))
+            qty = max(0, min(100000, int(x.get("qty") or 0)))
+        except (TypeError, ValueError):
+            continue
+        if title and chance > 0:
+            clean.append({"title": title, "kind": kind, "val": val, "dur": dur, "chance": chance, "qty": qty})
+    await sb("POST", "settings", {"on_conflict": "key"},
+             [{"key": "luck_prizes", "value": json.dumps(clean, ensure_ascii=False)}])
+    _c.clear()
+    await audit(u["id"], "settings", None, f"luck_prizes:{len(clean)}")
+    return OK()
 
 @routes.post("/api/orders")
 async def orders(req):
@@ -581,7 +702,9 @@ async def create(req):
                                          "service": f"eq.{sv['key']}", "created_at": f"gte.{since}"})
         if any(d["data"] == data for d in dup):
             return web.json_response({"ok": True, "id": dup[0]["id"]})
-        disc = max(int(row.get("discount") or 0), int(row.get("loyalty_pct") or 0))
+       lk = await get_user_luck(u["id"])
+        lk_pct = int(lk.get("pct") or 0) if (lk and lk.get("kind") in ("discount_days", "discount_hours", "discount_once")) else 0
+        disc = max(int(row.get("discount") or 0), int(row.get("loyalty_pct") or 0), lk_pct)
         code = str(b.get("promo") or "").strip().upper()[:30]
         if code:
             pr = await sb("GET", "promos", {"code": f"eq.{code}"})
@@ -592,6 +715,11 @@ async def create(req):
             if not await use_promo(code, u["id"]):
                 raise web.HTTPBadRequest(text="promo")
             disc = max(disc, int(pr[0]["pct"]))
+        if lk and lk.get("kind") == "free_gift":
+            data["Бонуси чарх / Бонус колеса"] = str(lk.get("title") or "")[:150]
+            await set_user_luck(u["id"], {**lk, "exp": "1970-01-01T00:00:00+00:00"})
+        elif lk and lk.get("kind") == "discount_once" and lk_pct > 0:
+            await set_user_luck(u["id"], {**lk, "uses_left": 0})
         rec = {"user_id": u["id"], "service": sv["key"], "data": data, "note": note,
                "has_image": bool(img), "est_price": estimate(sv, data), "disc_pct": disc}
         if opt:
@@ -625,7 +753,9 @@ async def price(req):
     base = int(b["price"]) - max(0, int(b.get("off") or 0))  # нарх минус тахфифи шумо (сомонӣ)
     if base <= 0:
         raise web.HTTPBadRequest()
-    disc = int(o.get("disc_pct") or 0)  # тахфифи % (промокод ё реферал)
+    lk = await get_user_luck(o["user_id"])
+    lk_pct = int(lk.get("pct") or 0) if (lk and lk.get("kind") in ("discount_days", "discount_hours", "discount_once")) else 0
+    disc = max(int(o.get("disc_pct") or 0), lk_pct)  # тахфифи % (промокод, реферал ё чарх)
     pr = max(1, (base * (100 - disc) + 50) // 100)  # нархи ниҳоӣ барои клиент
     hours = min(1000.0, max(0.0, float(b.get("hours") or 0)))
     await sb("PATCH", "orders", {"id": f"eq.{o['id']}"},
@@ -635,7 +765,6 @@ async def price(req):
     await tellk(o["user_id"], "price", id=o["id"], price=pr,
                 hours=M[lg]["hours"].format(h=f"{hours:g}") if hours else "")
     return OK()
-
 
 @routes.post("/api/orders/confirm")
 async def confirm(req):
@@ -725,6 +854,9 @@ async def finish(req):
     cl = (await sb("GET", "users", {"id": f"eq.{o['user_id']}"}))[0]
     if int(o.get("disc_pct") or 0) > 0 and cl.get("discount"):
         await sb("PATCH", "users", {"id": f"eq.{cl['id']}"}, {"discount": 0})
+    lk = await get_user_luck(o["user_id"])
+    if lk and lk.get("kind") == "discount_once" and int(lk.get("uses_left") or 0) > 0:
+        await set_user_luck(o["user_id"], {**lk, "uses_left": 0})
     if cl.get("ref_by"):
         n = await sb("GET", "orders", {"select": "id", "user_id": f"eq.{cl['id']}", "status": "eq.done"})
         ref = await sb("GET", "users", {"id": f"eq.{cl['ref_by']}"})
