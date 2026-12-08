@@ -356,9 +356,14 @@ function calcEst(k){const s=SVC[k],e=estimate(s,s.fields.map((f,i)=>g("f_"+i).va
 
 /* ---------- рӯйхати фармоишҳо ---------- */
 const grp=o=>o.status=="new"?"new":["priced","unpaid","checking","working"].includes(o.status)?"run":o.status=="done"?"done":"rej";
-function card(o){
+
+  function card(o){
  const s=sv(o.service);
-return `<div class="card" style="border-left:4px solid ${COL[o.status]||COL.new}" onclick="detail(${+o.id})"><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(s)}<div><b>${esc(loc(s.name))}</b><div class="mut">#${+o.id} · ${ago(o.created_at)}${me.admin?" · @"+esc(o.users?.username||o.users?.name||o.user_id)+((UST[o.user_id]||{}).done?" · ✔"+UST[o.user_id].done:"")+slaTag(o):""}</div></div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${o.unread?`<span class="tag" style="color:var(--gold)">💬 ${+o.unread}</span> `:""}${tag(o.status)}</div></div>${priceFmt(o)}${prog(o)}</div>`}
+ const pf=priceFmt(o);
+ const delBtn=me.admin?`<span style="cursor:pointer;font-size:16px;padding:2px 4px;opacity:.75;flex:none" onclick="delOrder(${+o.id},event)">🗑️</span>`:"";
+ return `<div class="card" style="border-left:4px solid ${COL[o.status]||COL.new}" onclick="detail(${+o.id})"><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(s)}<div><b>${esc(loc(s.name))}</b><div class="mut">#${+o.id} · ${ago(o.created_at)}${me.admin?" · @"+esc(o.users?.username||o.users?.name||o.user_id)+((UST[o.user_id]||{}).done?" · ✔"+UST[o.user_id].done:"")+slaTag(o):""}</div></div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${o.unread?`<span class="tag" style="color:var(--gold)">💬 ${+o.unread}</span> `:""}${tag(o.status)}</div></div>${(pf||delBtn)?`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:8px">${pf}<span></span>${delBtn}</div>`:""}${prog(o)}</div>`;
+}
+  
   async function home(){
  clearInterval(poll);
  A.innerHTML=(me?nav("o"):'<div class="sk s" style="width:55%;margin-top:34px"></div>')+SK(4);
@@ -510,7 +515,19 @@ async function addRes(id){
  try{await api("/api/orders/result",{id,image:await shrink(f)});g("rs").value="";loadFiles(id,"result")}catch(e){toast(errTxt(e),1)}
 }
 function cancel(id){ask(t("cancelAsk"),ok=>{if(ok)run("/api/orders/cancel",{id,reason:g("cr")?g("cr").value.trim():""})})}
-function star(i){rate=i;g("stars").innerHTML=[1,2,3,4,5].map(n=>`<span onclick="star(${n})">${n<=i?"★":"☆"}</span>`).join("")}
+function delOrder(id,ev){
+ if(ev)ev.stopPropagation();
+ ask(t("a_ask"),async ok=>{
+  if(!ok)return;
+  try{
+   await api("/api/orders/delete",{id});
+   orders=orders.filter(x=>x.id!=id);
+   toast(t("s_saved"));
+   home();
+  }catch(e){toast(errTxt(e),1)}
+ });
+}
+  function star(i){rate=i;g("stars").innerHTML=[1,2,3,4,5].map(n=>`<span onclick="star(${n})">${n<=i?"★":"☆"}</span>`).join("")}
 async function rev(id){if(!rate){toast(t("rateNeed"),1);return}
  try{await api("/api/review/create",{id,rating:rate,text:g("rt").value.trim(),allow_share:g("al").checked});rate=0;home()}catch(e){toast(t("err"),1)}}
 
