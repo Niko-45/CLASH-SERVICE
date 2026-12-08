@@ -4,6 +4,7 @@ import os, re, io, csv, json, hmac, hashlib, time, base64, asyncio
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl
 import aiohttp
+import random
 from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.filters import CommandStart, Command
@@ -450,6 +451,27 @@ async def me(req):
     return web.json_response({"id": u["id"], "name": row.get("name") or u.get("first_name", ""), "admin": adm,
                               "tag": row.get("tag") or "", "clan_tag": row.get("clan_tag") or "",
                               "discount": row.get("discount") or 0, "loyalty": row.get("loyalty_pct") or 0, "bot": BOT_NAME})
+
+@routes.post("/api/luck")
+async def luck(req):
+    b, u, adm = await ctx(req)
+    recent = await sb("GET", "audit_log", {
+        "select": "at",
+        "actor": f"eq.{u['id']}",
+        "action": "eq.luck_spin",
+        "order": "id.desc",
+        "limit": "1",
+    })
+    now = datetime.now(timezone.utc)
+    if recent and now - ts(recent[0]["at"]) < timedelta(days=3):
+        left_h = max(1, int((timedelta(days=3) - (now - ts(recent[0]["at"]))).total_seconds() // 3600))
+        return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
+    pct = random.choice([3, 5, 5, 8])
+    code = f"LUCK{u['id']}{random.randint(10, 99)}"
+    exp = (now + timedelta(days=3)).isoformat()
+    await sb("POST", "promos", [{"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp}])
+    await audit(u["id"], "luck_spin", None, f"{code}:{pct}%")
+    return web.json_response({"ok": True, "code": code, "pct": pct})
 
 
 @routes.post("/api/orders")
