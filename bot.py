@@ -463,8 +463,14 @@ async def luck(req):
         "limit": "1",
     })
     now = datetime.now(timezone.utc)
-    if recent and now - ts(recent[0]["at"]) < timedelta(days=3):
-        left_h = max(1, int((timedelta(days=3) - (now - ts(recent[0]["at"]))).total_seconds() // 3600))
+    last = None
+    if recent:
+        try:
+            last = ts(re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], recent[0]["at"]))
+        except Exception:
+            last = None
+    if last and now - last < timedelta(days=3):
+        left_h = max(1, int((timedelta(days=3) - (now - last)).total_seconds() // 3600))
         return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
     pct = random.choice([3, 5, 5, 8])
     code = f"LUCK{u['id']}{random.randint(10, 99)}"
@@ -1296,6 +1302,10 @@ async def cors(req, handler):
         r = web.Response() if req.method == "OPTIONS" else await handler(req)
     except web.HTTPException as e:
         r = e
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        r = web.Response(status=500, text=(repr(e)[:300] if DEBUG else "server error"))
     r.headers.update({"Access-Control-Allow-Origin": "*",
                       "Access-Control-Allow-Headers": "*",
                       "Access-Control-Allow-Methods": "GET, POST, OPTIONS"})
