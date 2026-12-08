@@ -476,7 +476,7 @@ async def luck(req):
         pct = random.choice([3, 5, 5, 8])
         code = f"LUCK{u['id']}{random.randint(10, 99)}"
         exp = (now + timedelta(days=3)).isoformat()
-        await sb("POST", "promos", [{"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp}])
+        await sb("POST", "promos", None, {"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp})
         await audit(u["id"], "luck_spin", None, f"{code}:{pct}%")
         return web.json_response({"ok": True, "code": code, "pct": pct})
     except web.HTTPException:
