@@ -702,7 +702,7 @@ async def create(req):
                                          "service": f"eq.{sv['key']}", "created_at": f"gte.{since}"})
         if any(d["data"] == data for d in dup):
             return web.json_response({"ok": True, "id": dup[0]["id"]})
-       lk = await get_user_luck(u["id"])
+        lk = await get_user_luck(u["id"])
         lk_pct = int(lk.get("pct") or 0) if (lk and lk.get("kind") in ("discount_days", "discount_hours", "discount_once")) else 0
         disc = max(int(row.get("discount") or 0), int(row.get("loyalty_pct") or 0), lk_pct)
         code = str(b.get("promo") or "").strip().upper()[:30]
