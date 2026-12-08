@@ -573,12 +573,26 @@ const av=(u,z)=>`<div class="ic" style="width:${z}px;height:${z}px;border-radius
 async function prof(){
  wait("p");let d;try{d=await api("/api/profile")}catch(e){fail("p");return}
  const st=n=>"★".repeat(n)+"☆".repeat(5-n),m=d.master;
- const head=(u,sub)=>`<div style="text-align:center;margin:6px 0 14px"><div style="display:flex;justify-content:center;margin-bottom:8px">${av(u,72)}</div><h2 style="margin:0">${esc(u.name)}</h2><div class="mut">${sub}</div>${u.about?`<p style="margin:8px 0 0;white-space:pre-wrap">${esc(u.about)}</p>`:""}${u.tag||u.clan_tag?`<div class="mut" style="margin-top:6px">${u.tag?esc(u.tag):""}${u.tag&&u.clan_tag?" · ":""}${u.clan_tag?esc(u.clan_tag):""}</div>`:""}<span class="chip" style="display:inline-block;margin-top:10px" onclick="profEdit()">${t("p_edit")}</span></div>`;
- window._me=d.me;window._bot=d.bot;const refCard=me.admin?"":`<div ${cd}>${Math.max(+d.me.discount||0,+d.me.loyalty||0)?`<div class="gold">${t("disc")}: ${Math.max(+d.me.discount||0,+d.me.loyalty||0)}%</div>`:""}<b>${t("refT")}</b><p class="mut" style="margin:4px 0 8px">${t("refTxt")}</p><div class="grid"><button class="btn g" style="margin:0" onclick="refCopy()">${t("refCopy")}</button><button class="btn" style="margin:0" onclick="refShare()">${t("refShare")}</button></div></div><div ${cd}><span onclick="rules()" style="cursor:pointer">${t("rules")} ›</span></div>`;
- A.innerHTML=nav("p")+(me.admin?"":head(d.me,t("p_my"))+refCard+'<hr style="border:0;border-top:1px solid var(--card2);margin:16px 0">')+
+ const myDone=orders.filter(x=>x.user_id==d.me.id&&x.status=="done").length;
+ const head=(u,sub,badge="")=>`<div style="text-align:center;margin:6px 0 14px"><div style="display:flex;justify-content:center;margin-bottom:8px">${av(u,72)}</div><h2 style="margin:0">${esc(u.name)}</h2><div class="mut">${sub}${badge?` · <span class="gold">${esc(badge)}</span>`:""}</div>${u.about?`<p style="margin:8px 0 0;white-space:pre-wrap">${esc(u.about)}</p>`:""}${u.tag||u.clan_tag?`<div class="mut" style="margin-top:6px">${u.tag?esc(u.tag):""}${u.tag&&u.clan_tag?" · ":""}${u.clan_tag?esc(u.clan_tag):""}</div>`:""}<span class="chip" style="display:inline-block;margin-top:10px" onclick="profEdit()">${t("p_edit")}</span></div>`;
+ window._me=d.me;window._bot=d.bot;
+ const refCard=me.admin?"":`<div ${cd}>${Math.max(+d.me.discount||0,+d.me.loyalty||0)?`<div class="gold">${t("disc")}: ${Math.max(+d.me.discount||0,+d.me.loyalty||0)}%</div>`:""}<b>${t("refT")}</b><p class="mut" style="margin:4px 0 8px">${t("refTxt")}</p><div class="grid"><button class="btn g" style="margin:0" onclick="refCopy()">${t("refCopy")}</button><button class="btn" style="margin:0" onclick="refShare()">${t("refShare")}</button></div><button class="btn g" style="margin-top:8px" onclick="spinLuck()">🎰 Санҷиши бахт</button></div><div ${cd}><span onclick="rules()" style="cursor:pointer">${t("rules")} ›</span></div>`;
+ A.innerHTML=nav("p")+(me.admin?"":head(d.me,t("p_my"),vipBadge(myDone))+refCard+'<hr style="border:0;border-top:1px solid var(--card2);margin:16px 0">')+
   (me.admin?head(m,t("p_master")):`<div style="text-align:center;margin-bottom:12px;display:flex;flex-direction:column;align-items:center;gap:6px">${av(m,48)}<b>${esc(m.name)}</b><div class="mut">${t("p_master")}${m.about?" · "+esc(m.about):""}</div></div>`)+
   `<div class="grid"><div ${cd}><div class="gold" style="font-size:22px">${+m.avg||"—"}</div><div class="mut">${t("p_rating")}</div></div><div ${cd}><div style="font-size:22px">${+m.done}</div><div class="mut">${t("p_done")}</div></div></div><p class="mut">${t("p_rev")} (${+m.count})</p>`+
   (m.reviews.length?m.reviews.map(r=>`<div ${cd}><div class="row"><b>${esc(r.name)}</b><span class="gold">${st(+r.rating)}</span></div>${r.text?`<p style="margin:4px 0 0">${esc(r.text)}</p>`:""}</div>`).join(""):`<p class="mut">${t("p_norev")}</p>`);
+}
+  const vipBadge=n=>n>=10?"🥇 Афсонаи VIP":n>=5?"🥈 Устоди клан":n>=1?"🥉 Боэътимод":"🌱 Навкор";
+async function spinLuck(){
+ try{
+  const r=await api("/api/luck");
+  if(r.ok)tg.showAlert("🎉 "+r.code+" (−"+r.pct+"%, 3 рӯз)");
+ }catch(e){
+  if(e.message=="429"){
+   let h="";try{h=" ("+JSON.parse(e.msg).wait_hours+" "+t("hrs")+")"}catch(_){}
+   toast("⏳ Баъдтар кӯшиш кунед"+h,1);
+  }else toast(errTxt(e),1);
+ }
 }
 function profEdit(){
  const u=window._me;avImg=null;
