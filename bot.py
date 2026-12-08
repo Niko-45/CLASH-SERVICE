@@ -65,7 +65,7 @@ async def sb(method, table, params=None, body=None):
         if r.status >= 300:
             err = await r.text()
             print("sb error", r.status, table, err[:300])
-            raise web.HTTPBadGateway(text=err if DEBUG else "db error")
+            raise web.HTTPBadGateway(text=err if DEBUG else f"db error {r.status} {table}")
         return await r.json()
 
 
@@ -455,29 +455,36 @@ async def me(req):
 @routes.post("/api/luck")
 async def luck(req):
     b, u, adm = await ctx(req)
-    recent = await sb("GET", "audit_log", {
-        "select": "at",
-        "actor": f"eq.{u['id']}",
-        "action": "eq.luck_spin",
-        "order": "id.desc",
-        "limit": "1",
-    })
-    now = datetime.now(timezone.utc)
-    last = None
-    if recent:
-        try:
-            last = ts(re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], recent[0]["at"]))
-        except Exception:
-            last = None
-    if last and now - last < timedelta(days=3):
-        left_h = max(1, int((timedelta(days=3) - (now - last)).total_seconds() // 3600))
-        return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
-    pct = random.choice([3, 5, 5, 8])
-    code = f"LUCK{u['id']}{random.randint(10, 99)}"
-    exp = (now + timedelta(days=3)).isoformat()
-    await sb("POST", "promos", [{"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp}])
-    await audit(u["id"], "luck_spin", None, f"{code}:{pct}%")
-    return web.json_response({"ok": True, "code": code, "pct": pct})
+    try:
+        recent = await sb("GET", "audit_log", {
+            "select": "at",
+            "actor": f"eq.{u['id']}",
+            "action": "eq.luck_spin",
+            "order": "id.desc",
+            "limit": "1",
+        })
+        now = datetime.now(timezone.utc)
+        last = None
+        if recent:
+            try:
+                last = ts(re.sub(r"(\.\d+)", lambda m: (m.group(1) + "000000")[:7], recent[0]["at"]))
+            except Exception:
+                last = None
+        if last and now - last < timedelta(days=3):
+            left_h = max(1, int((timedelta(days=3) - (now - last)).total_seconds() // 3600))
+            return web.json_response({"ok": False, "wait_hours": left_h}, status=429)
+        pct = random.choice([3, 5, 5, 8])
+        code = f"LUCK{u['id']}{random.randint(10, 99)}"
+        exp = (now + timedelta(days=3)).isoformat()
+        await sb("POST", "promos", [{"code": code, "pct": pct, "uses_left": 1, "active": True, "expires_at": exp}])
+        await audit(u["id"], "luck_spin", None, f"{code}:{pct}%")
+        return web.json_response({"ok": True, "code": code, "pct": pct})
+    except web.HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return web.Response(status=500, text=("luck: " + repr(e))[:200])
 
 
 @routes.post("/api/orders")
