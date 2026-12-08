@@ -385,7 +385,8 @@ function listView(){
  const chips=[["all",t("f_all"),orders.length],["new",t("f_new"),c("new")],["run",t("f_run"),c("run")],["done",t("f_done"),c("done")]];
  const bz=SET.busy=="1",qn=+SET.queue||0;
  const admBar=me.admin?`<div class="chips" style="margin-bottom:10px"><span class="chip" onclick="flt='new';listView()">🆕 Нав: ${orders.filter(o=>o.status=='new').length}</span><span class="chip" style="border-color:var(--gold)" onclick="flt='run';listView()">💳 Чек: ${orders.filter(o=>o.status=='checking').length}</span><span class="chip" onclick="flt='run';listView()">⚙️ Дар кор: ${orders.filter(o=>o.status=='working').length}</span></div>`:"";
- A.innerHTML=nav("o")+`<h2>${me.admin?t("admin"):t("hello")+" "+esc(me.name)}</h2>`+admBar+
+A.innerHTML=nav("o")+luckBanner()+`<h2>${me.admin?t("admin"):t("hello")+" "+esc(me.name)}</h2>`+admBar+...
+  A.innerHTML=nav("o")+`<h2>${me.admin?t("admin"):t("hello")+" "+esc(me.name)}</h2>`+admBar+
   (!me.admin&&bz?`<div class="card" style="cursor:default;border-left:4px solid var(--bad)">${t("busy")}</div>`:"")+
   (!me.admin&&qn?`<p class="mut">${t("queue")} ${qn}</p>`:"")+
   `<input id="q" placeholder="${t("search")}" value="${esc(qs)}" oninput="qs=this.value;g('lst').innerHTML=lstHTML()" style="margin-bottom:10px">`+
@@ -433,7 +434,7 @@ async function send(k){
 function detail(id){
  const o=orders.find(x=>x.id==id),s=sv(o.service),st=o.status,ad=me.admin;
  const rows=Object.entries(o.data||{}).map(([k,v])=>`<div class="row"><span class="mut">${esc(loc(LEG[k]||k))}</span><b>${esc(v)}</b></div>`).join("");
- const priceCard=`<div ${cd}><div class="gold" style="font-size:26px">${+o.base_price&&+o.base_price!=+o.price?`<s class="mut" style="font-size:16px;font-weight:500">${+o.base_price}</s> `:""}${+o.price} ${t("som")}</div>${+o.disc_pct&&+o.base_price!=+o.price?`<div class="mut">${t("disc")}: −${+o.disc_pct}%</div>`:""}${+o.hours?`<div class="mut">${t("term")}: ${t("about")} ${+o.hours} ${t("hrs")}</div>`:""}</div>`;
+ const priceCard=`<div ${cd}><div class="gold" style="font-size:26px">${+o.base_price&&+o.base_price!=+o.price?+o.base_price}${t("som")`<s class="mut" style="font-size:16px;font-weight:500">${+o.base_price}</s> `:""}${+o.price} ${t("som")}</div>${+o.disc_pct&&+o.base_price!=+o.price?`<div class="mut">${t("disc")}: −${+o.disc_pct}%</div>`:""}${+o.hours?`<div class="mut">${t("term")}: ${t("about")} ${+o.hours} ${t("hrs")}</div>`:""}</div>`;
  let act="";
  if(ad){
  if(st=="new"||st=="priced")act=`<label>${t("priceLbl")}${o.est_price?" · "+t("estHint")+" "+(+o.est_price):""}</label><input id="pr" type="number" min="0" value="${+o.base_price||+o.est_price||""}" oninput="pvUpd(${+o.disc_pct||0})"><label>${t("offLbl")}</label><input id="of" type="number" min="0" placeholder="0" oninput="pvUpd(${+o.disc_pct||0})"><div class="gold" id="pv" style="margin-top:12px"></div><label>${t("hoursLbl")}</label><input id="hr" type="number" min="0" step="0.5" value="${+o.hours||""}"><div class="chips" style="margin:8px 0 0">${[1,2,4,12,24].map(h=>`<span class="chip" onclick="g('hr').value=${h}">${h} ${t("hrs")}</span>`).join("")}</div><button class="btn" onclick="setPrice(${+o.id})">${t("priceBtn")}</button>`;
@@ -514,6 +515,11 @@ function star(i){rate=i;g("stars").innerHTML=[1,2,3,4,5].map(n=>`<span onclick="
 async function rev(id){if(!rate){toast(t("rateNeed"),1);return}
  try{await api("/api/review/create",{id,rating:rate,text:g("rt").value.trim(),allow_share:g("al").checked});rate=0;home()}catch(e){toast(t("err"),1)}}
 
+
+async function lpSave(){
+ try{await api("/api/luck/save",{items:LP});toast(t("s_saved"))}catch(e){toast(errTxt(e),1)}
+}
+  
 /* ---------- чат ---------- */
 const Q=()=>[t("q1"),t("q2"),t("q3")];
 async function chat(id){
@@ -583,7 +589,7 @@ async function prof(){
   `<div class="grid"><div ${cd}><div class="gold" style="font-size:22px">${+m.avg||"—"}</div><div class="mut">${t("p_rating")}</div></div><div ${cd}><div style="font-size:22px">${+m.done}</div><div class="mut">${t("p_done")}</div></div></div><p class="mut">${t("p_rev")} (${+m.count})</p>`+
   (m.reviews.length?m.reviews.map(r=>`<div ${cd}><div class="row"><b>${esc(r.name)}</b><span class="gold">${st(+r.rating)}</span></div>${r.text?`<p style="margin:4px 0 0">${esc(r.text)}</p>`:""}</div>`).join(""):`<p class="mut">${t("p_norev")}</p>`);
 }
-  const vipBadge=n=>n>=10?"🥇 Афсонаи VIP":n>=5?"🥈 Устоди клан":n>=1?"🥉 Боэътимод":"🌱 Навкор";
+  const vipBadge=n=>n>=10?"🥇VIP":n>=5?"🥈MASTER":n>=1?"🥉PRO":"🌱 Навкор";
 async function spinLuck(){
  let r;
  try{r=await api("/api/luck")}
@@ -591,15 +597,49 @@ async function spinLuck(){
   if(e.message=="429"){
    let h="";try{h=" ("+JSON.parse(e.msg).wait_hours+" "+t("hrs")+")"}catch(_){}
    toast("⏳ Баъдтар кӯшиш кунед"+h,1);
-  }else toast("Хато"+(e.message&&/^\d{3}$/.test(e.message)?" ("+e.message+")":" (шабака/сервер)")+(e.msg?" "+String(e.msg).slice(0,80):""),1);
+  }else toast(errTxt(e),1);
   return;
  }
- if(r&&r.ok){
-  const m="🎉 "+r.code+" (−"+r.pct+"%, 3 рӯз)";
-  try{await navigator.clipboard.writeText(r.code)}catch(_){}
+ if(r&&r.ok&&r.luck){
+  LUCK=r.luck;
+  const m="🎉 "+r.luck.title;
   try{tg.showAlert(m)}catch(_){toast(m)}
+  if(g("lst"))listView();
  }
 }
+  let LUCK = null;
+function fmtTimer(expIso){
+ if(!expIso)return "";
+ const s=Math.max(0,Math.floor((Date.parse(expIso)-Date.now())/1000));
+ const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60),sc=s%60;
+ const p=n=>String(n).padStart(2,"0");
+ return (d?d+"р ":"")+p(h)+":"+p(m)+":"+p(sc);
+}
+function luckBanner(){
+ if(me.admin||!LUCK)return "";
+ if(LUCK.exp&&Date.parse(LUCK.exp)<=Date.now()){LUCK=null;return ""}
+ const tmStr=LUCK.exp?fmtTimer(LUCK.exp):"";
+ const txt=LUCK.kind=="free_gift"
+  ?`🎁 ${esc(LUCK.title)}`
+  :LUCK.kind=="discount_once"
+   ?`🎰 −${+LUCK.pct}% скидка (1 фармоиш) · ${esc(LUCK.title)}`
+   :`🎰 −${+LUCK.pct}% скидка · ${esc(LUCK.title)}`;
+ return `<div class="card" id="luck_bar" style="cursor:default;border:1px solid var(--gold);margin-bottom:10px;padding:12px 14px"><div class="row"><div style="font-size:13px">${txt}</div>${tmStr?`<b id="luck_tm" style="color:var(--ok);font-variant-numeric:tabular-nums">${tmStr}</b>`:""}</div></div>`;
+}
+setInterval(()=>{
+ const el=g("luck_tm");
+ if(!el||!LUCK||!LUCK.exp)return;
+ const left=Math.max(0,Math.floor((Date.parse(LUCK.exp)-Date.now())/1000));
+ if(!left){LUCK=null;const b=g("luck_bar");if(b)b.remove();return}
+ el.textContent=fmtTimer(LUCK.exp);
+},1000);
+
+const priceFmt=o=>{
+ const p=+o.price||0,b=+o.base_price||0;
+ if(!p)return "";
+ if(b>p)return `<div style="margin-top:8px;line-height:1.25"><s class="mut" style="font-size:13px">${b} ${t("som")}</s><div class="gold" style="font-size:15px">с скидка ${p} ${t("som")}</div></div>`;
+ return `<div class="gold" style="margin-top:8px">${p} ${t("som")}</div>`;
+};
 function profEdit(){
  const u=window._me;avImg=null;
  A.innerHTML=`<span class="back" onclick="prof()">${t("back")}</span><h2>${t("p_editT")}</h2><div style="display:flex;gap:12px;align-items:center"><div id="avp">${av(u,64)}</div><div style="flex:1"><label style="margin:0 0 4px">${t("p_photo")}</label><input type="file" accept="image/*" onchange="avPick(this)"></div></div><label>${t("p_name")}</label><input id="pn" maxlength="40" value="${esc(u.name)}"><label>${t("p_about")}</label><textarea id="pa" maxlength="300">${esc(u.about)}</textarea><label>${t("tagP")}</label><input id="pt" maxlength="30" value="${esc(u.tag)}"><label>${t("tagC")}</label><input id="pc" maxlength="30" value="${esc(u.clan_tag)}"><p class="err" id="err"></p><button class="btn" onclick="profSave()">${t("save")}</button>`;
@@ -636,10 +676,38 @@ async function svc(){
  <button class="btn" onclick="setSave()">${t("save")}</button></div>
  ${pmH}<p class="mut" style="margin-top:18px">${t("promoT")}</p>`+
   pr.map(x=>`<div class="card" style="cursor:default"><div class="row"><b>${esc(x.code)}</b><span class="mut">${+x.pct}% · ${+x.uses_left} ${t("promoUses")}${x.expires_at?" · "+new Date(x.expires_at).toLocaleDateString():""} <span style="cursor:pointer;margin-left:8px" onclick="promoDel('${esc(x.code)}')">🗑</span></span></div></div>`).join("")+
-  `<div class="card" style="cursor:default"><div class="grid"><input id="pcc" placeholder="CODE"><input id="pcp" type="number" min="1" max="90" placeholder="%"></div><input id="pcu" type="number" min="1" placeholder="${t("promoUses")}" style="margin-top:8px"><input id="pcd" type="number" min="1" placeholder="${t("promoDays")}" style="margin-top:8px"><button class="btn g" onclick="promoAdd()">${t("promoAdd")}</button></div>
- <p class="mut">${t("s_hint")}</p>`+
+  `<div class="card" style="cursor:default"><div class="grid"><input id="pcc" placeholder="CODE"><input id="pcp" type="number" min="1" max="90" placeholder="%"></div><input id="pcu" type="number" min="1" placeholder="${t("promoUses")}" style="margin-top:8px"><input id="pcd" type="number" min="1" placeholder="${t("promoDays")}" style="margin-top:8px"><button class="btn g" onclick="promoAdd()">${t("promoAdd")}</button></div> <p class="mut" style="margin-top:18px">🎰 Чархи накрутка (приз, навъ, мӯҳлат, шанс, миқдор)</p><div id="lp_box"></div>`+
   Object.values(SVC).map(x=>`<div ${cd}><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(x)}<div><b>${esc(loc(x.name))}</b><div class="mut">${x.price?t("from")+" "+(+x.price)+" "+t("som"):t("noprice")}</div></div></div><div style="display:flex;gap:14px;align-items:center"><span style="font-size:20px;cursor:pointer" onclick="svcEdit('${esc(x.key)}')">✏️</span><input type="checkbox" class="sw" ${x.active?"checked":""} onchange="svcTog('${esc(x.key)}',this.checked)"></div></div></div>`).join("")+
   `<button class="btn" onclick="svcEdit('')">${t("s_new")}</button>`;
+}
+  let LP=[];
+async function loadLP(){try{LP=(await api("/api/luck/prizes")).items}catch(e){LP=[]}}
+function lpAdd(){LP.push({title:"",kind:"discount_days",val:5,dur:3,chance:20,qty:0});renderLP()}
+function lpDel(i){LP.splice(i,1);renderLP()}
+function renderLP(){
+ const b=g("lp_box");if(!b)return;
+ b.innerHTML=LP.map((x,i)=>`<div class="card" style="cursor:default;padding:12px;margin-bottom:8px">
+  <input placeholder="Номи приз (масалан: 5% скидка 3руз)" value="${esc(x.title||"")}" oninput="LP[${i}].title=this.value" style="margin-bottom:8px">
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+   <select onchange="LP[${i}].kind=this.value" style="padding:10px;border-radius:12px;background:var(--card2);color:var(--tx);border:1px solid var(--line)">
+    <option value="discount_days"${x.kind=="discount_days"?" selected":""}>Скидка (рӯз)</option>
+    <option value="discount_hours"${x.kind=="discount_hours"?" selected":""}>Скидка (соат)</option>
+    <option value="discount_once"${x.kind=="discount_once"?" selected":""}>Скидка (1 фармоиш)</option>
+    <option value="free_gift"${x.kind=="free_gift"?" selected":""}>Тӯҳфа / Бонус</option>
+   </select>
+   <input type="number" min="0" max="90" placeholder="%" value="${+x.val||0}" oninput="LP[${i}].val=+this.value">
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr 1fr auto;gap:6px;margin-top:8px;align-items:center">
+   <input type="number" min="1" max="365" placeholder="Мӯҳлат" value="${+x.dur||1}" oninput="LP[${i}].dur=+this.value">
+   <input type="number" min="0.1" step="any" placeholder="Шанс" value="${+x.chance||1}" oninput="LP[${i}].chance=+this.value">
+   <input type="number" min="0" placeholder="Миқдор (0=∞)" value="${+x.qty||0}" oninput="LP[${i}].qty=+this.value">
+   <span style="cursor:pointer;padding:0 4px" onclick="lpDel(${i})">🗑</span>
+  </div>
+  <div class="mut" style="font-size:11px;margin-top:4px">Мӯҳлат: рӯз/соат · Шанс: вазни баромадан · Миқдор: 0 = белимит</div>
+ </div>`).join("")+`<div class="grid"><button class="btn g" onclick="lpAdd()">+ Приз</button><button class="btn" onclick="lpSave()">Нигоҳ доштани чарх</button></div>`;
+}
+async function lpSave(){
+ try{await api("/api/luck/save",{items:LP});toast(t("s_saved"))}catch(e){toast(errTxt(e),1)}
 }
 let pmImg=null;
 function pmEdit(id){
