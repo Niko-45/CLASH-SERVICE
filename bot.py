@@ -890,7 +890,23 @@ async def cancel(req):
         print("cancel notify:", e)
     return OK()
 
-
+@routes.post("/api/orders/delete")
+async def delete_order(req):
+    b, u, adm = await ctx(req)
+    if not adm:
+        raise web.HTTPForbidden()
+    o = await own_order(b, u["id"], True)
+    oid = o["id"]
+    await asyncio.gather(
+        sb("DELETE", "order_images", {"order_id": f"eq.{oid}"}),
+        sb("DELETE", "order_files", {"order_id": f"eq.{oid}"}),
+        sb("DELETE", "messages", {"order_id": f"eq.{oid}"}),
+        sb("DELETE", "reviews", {"order_id": f"eq.{oid}"}),
+    )
+    await sb("DELETE", "orders", {"id": f"eq.{oid}"})
+    await audit(u["id"], "delete_order", oid)
+    return OK()
+  
 @routes.post("/api/orders/share")
 async def share(req):
     b, u, adm = await ctx(req)
