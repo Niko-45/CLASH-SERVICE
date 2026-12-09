@@ -678,7 +678,7 @@ async function rules(){
 
 /* ---------- идораи хидматҳо (админ) ---------- */
 let SVC_TAB="menu";
-let LP=[],PMA=[],pmImg=null;
+let LP=[],pmImg=null;
 async function loadLP(){try{LP=(await api("/api/luck/prizes")).items||[]}catch(e){LP=[]}}
 function lpAdd(){LP.push({title:"",kind:"discount_days",val:5,dur:3,chance:20,qty:0});renderLP()}
 function lpDel(i){LP.splice(i,1);renderLP()}
@@ -790,7 +790,7 @@ const optLine=o=>o.label+" = "+o.price+(o.hours||o.color?" | "+(o.hours||""):"")
 function parseOpts(txt){return txt.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const p=x.split("|").map(z=>z.trim()),m=p[0].match(/^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)$/);if(!m)return null;return{label:m[1].trim(),price:+m[2].replace(",","."),hours:p[1]?+p[1].replace(",","."):0,color:OPC[(p[2]||"").toLowerCase()]||""}}).filter(Boolean)}
 function parseOptsOLD(txt){return txt.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*(?:\|\s*(\d+(?:[.,]\d+)?))?\s*$/);return m?{label:m[1].trim(),price:+m[2].replace(",","."),hours:m[3]?+m[3].replace(",","."):0}:null}).filter(Boolean)}
 const MK=/\((ихтиёрӣ|аз|то|шумора)\)\s*$/,RL={"аз":"from","то":"to","шумора":"count"},RB={from:"аз",to:"то",count:"шумора"};
-function parseLine(x){let opt=false,role=null,l=x.trim(),m;while((m=l.match(MK))){if(m[1]=="ихтиёрӣ")opt=true;else role=RL[m.1];l=l.replace(MK,"").trim()}return{label:l,opt,role}}
+function parseLine(x){let opt=false,role=null,l=x.trim(),m;while((m=l.match(MK))){if(m[1]=="ихтиёрӣ")opt=true;else role=RL[m[1]];l=l.replace(MK,"").trim()}return{label:l,opt,role}}
 const fmtLine=f=>f.label+(f.role?" ("+RB[f.role]+")":"")+(f.opt?" (ихтиёрӣ)":"");
 function svcEdit(key){
  const s=SVC[key]||{name:"",icon:"🛠️",price:"",unit_price:"",fields:[{label:"Тафсилот / Подробности",type:"text"}],active:true,acc:false};
