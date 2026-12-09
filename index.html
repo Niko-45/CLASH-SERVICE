@@ -677,29 +677,9 @@ async function rules(){
 }
 
 /* ---------- идораи хидматҳо (админ) ---------- */
-async function svc(){
- wait("s");let st={},pr=[],pm=[];try{st=await api("/api/settings");pr=(await api("/api/promos")).items;pm=(await api("/api/paymethods")).items;await loadLP();SET=st}catch(e){}
- PMA=pm;const pmH=`<p class="mut">${t("pmT")}</p>`+pm.map(x=>`<div ${cd}><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(x)}<div><b>${esc(x.title)}</b><div class="mut">${esc(x.country||"")}${x.country?" · ":""}${esc(x.currency)}${+x.rate!=1?" · 1 = "+(+x.rate)+" "+t("som"):""}</div></div></div><div style="display:flex;gap:14px;align-items:center"><span style="font-size:20px;cursor:pointer" onclick="pmEdit(${+x.id})">✏️</span><input type="checkbox" class="sw" ${x.active?"checked":""} onchange="pmTog(${+x.id},this.checked)"></div></div></div>`).join("")+`<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`;
- A.innerHTML=nav("s")+`<div class="card" style="cursor:default"><label style="margin-top:0">${t("s_payT")}</label><textarea id="pay" placeholder="${t("s_payPh")}">${esc(st.pay_info||"")}</textarea>
- <label>${t("s_rules")}</label><textarea id="rl" style="min-height:120px">${esc(st.rules||"")}</textarea>
- <label>${t("s_hours")}</label><input id="hs" value="${esc(st.hours||"")}" placeholder="09:00-22:00">
- <label>${t("s_away")}</label><textarea id="aw">${esc(st.away||"")}</textarea>
- <label>${t("s_max")}</label><input id="mo" type="number" min="1" value="${esc(st.max_open||3)}">
- <label>${t("s_chan")}</label><input id="ch" value="${esc(st.channel||"")}" placeholder="@channel">
- <label>${t("s_store")}</label><input id="sc" value="${esc(st.storage_chat||"")}" placeholder="-1001234567890"><div class="grid"><button class="btn g" onclick="storeTest()">${t("s_test")}</button><button class="btn g" onclick="storeMigrate()">${t("s_migr")}</button></div><p class="mut">${t("s_storeHint")}</p>
- <label class="chk" style="margin-top:12px"><input type="checkbox" id="bz" ${st.busy=="1"?"checked":""}>${t("s_busy")}</label>
- <label class="chk" style="margin-top:12px"><input type="checkbox" id="pcx" ${st.pay_code!="0"?"checked":""}>${t("s_paycode")}</label>
- <button class="btn" onclick="setSave()">${t("save")}</button></div>
- ${pmH}<p class="mut" style="margin-top:18px">${t("promoT")}</p>`+
-  pr.map(x=>`<div class="card" style="cursor:default"><div class="row"><b>${esc(x.code)}</b><span class="mut">${+x.pct}% · ${+x.uses_left} ${t("promoUses")}${x.expires_at?" · "+new Date(x.expires_at).toLocaleDateString():""} <span style="cursor:pointer;margin-left:8px" onclick="promoDel('${esc(x.code)}')">🗑</span></span></div></div>`).join("")+
-  `<div class="card" style="cursor:default"><div class="grid"><input id="pcc" placeholder="CODE"><input id="pcp" type="number" min="1" max="90" placeholder="%"></div><input id="pcu" type="number" min="1" placeholder="${t("promoUses")}" style="margin-top:8px"><input id="pcd" type="number" min="1" placeholder="${t("promoDays")}" style="margin-top:8px"><button class="btn g" onclick="promoAdd()">${t("promoAdd")}</button></div>`+
-  `<p class="mut" style="margin-top:18px">🎰 Чархи накрутка (приз, навъ, мӯҳлат, шанс, миқдор)</p><div id="lp_box"></div>`+
-  Object.values(SVC).map(x=>`<div ${cd}><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(x)}<div><b>${esc(loc(x.name))}</b><div class="mut">${x.price?t("from")+" "+(+x.price)+" "+t("som"):t("noprice")}</div></div></div><div style="display:flex;gap:14px;align-items:center"><span style="font-size:20px;cursor:pointer" onclick="svcEdit('${esc(x.key)}')">✏️</span><input type="checkbox" class="sw" ${x.active?"checked":""} onchange="svcTog('${esc(x.key)}',this.checked)"></div></div></div>`).join("")+
-  `<button class="btn" onclick="svcEdit('')">${t("s_new")}</button>`;
- renderLP();
-}
-  let LP=[];
-async function loadLP(){try{LP=(await api("/api/luck/prizes")).items}catch(e){LP=[]}}
+let SVC_TAB="menu";
+let LP=[],PMA=[],pmImg=null;
+async function loadLP(){try{LP=(await api("/api/luck/prizes")).items||[]}catch(e){LP=[]}}
 function lpAdd(){LP.push({title:"",kind:"discount_days",val:5,dur:3,chance:20,qty:0});renderLP()}
 function lpDel(i){LP.splice(i,1);renderLP()}
 function renderLP(){
@@ -727,7 +707,53 @@ function renderLP(){
 async function lpSave(){
  try{await api("/api/luck/save",{items:LP});toast(t("s_saved"))}catch(e){toast(errTxt(e),1)}
 }
-let pmImg=null;
+function svcBack(title){
+ return `<div class="row" style="margin-bottom:12px;gap:10px"><button class="btn g" style="width:auto;padding:8px 12px" onclick="SVC_TAB='menu';svc()">← Назад</button><h3 style="margin:0;font-size:17px">${title}</h3></div>`;
+}
+async function svc(){
+ wait("s");let st={},pr=[],pm=[];
+ try{
+  st=await api("/api/settings");
+  pr=(await api("/api/promos")).items||[];
+  pm=(await api("/api/paymethods")).items||[];
+  if(SVC_TAB==="menu"||SVC_TAB==="luck")await loadLP();
+  SET=st;
+ }catch(e){}
+ PMA=pm;
+ const pmList=pm.map(x=>`<div ${cd}><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(x)}<div><b>${esc(x.title)}</b><div class="mut">${esc(x.country||"")}${x.country?" · ":""}${esc(x.currency)}${+x.rate!=1?" · 1 = "+(+x.rate)+" "+t("som"):""}</div></div></div><div style="display:flex;gap:14px;align-items:center"><span style="font-size:20px;cursor:pointer" onclick="pmEdit(${+x.id})">✏️</span><input type="checkbox" class="sw" ${x.active?"checked":""} onchange="pmTog(${+x.id},this.checked)"></div></div></div>`).join("");
+ const prList=pr.map(x=>`<div class="card" style="cursor:default"><div class="row"><b>${esc(x.code)}</b><span class="mut">${+x.pct}% · ${+x.uses_left} ${t("promoUses")}${x.expires_at?" · "+new Date(x.expires_at).toLocaleDateString():""} <span style="cursor:pointer;margin-left:8px" onclick="promoDel('${esc(x.code)}')">🗑</span></span></div></div>`).join("");
+ const svcList=Object.values(SVC).map(x=>`<div ${cd}><div class="row"><div style="display:flex;gap:10px;align-items:center">${ic(x)}<div><b>${esc(loc(x.name))}</b><div class="mut">${x.price?t("from")+" "+(+x.price)+" "+t("som"):t("noprice")}</div></div></div><div style="display:flex;gap:14px;align-items:center"><span style="font-size:20px;cursor:pointer" onclick="svcEdit('${esc(x.key)}')">✏️</span><input type="checkbox" class="sw" ${x.active?"checked":""} onchange="svcTog('${esc(x.key)}',this.checked)"></div></div></div>`).join("");
+
+ let body="";
+ if(SVC_TAB==="menu"){
+  body=`<h2>${t("s_title")||"Управление"}</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+   <div class="card" style="padding:14px;margin:0" onclick="SVC_TAB='pay';svc()"><div style="font-size:20px">💳</div><b>${t("pmT")||"Оплата"}</b><div class="mut" style="font-size:12px">${pm.length}</div></div>
+   <div class="card" style="padding:14px;margin:0" onclick="SVC_TAB='services';svc()"><div style="font-size:20px">🛠</div><b>Услуги</b><div class="mut" style="font-size:12px">${Object.keys(SVC).length}</div></div>
+   <div class="card" style="padding:14px;margin:0" onclick="SVC_TAB='promos';svc()"><div style="font-size:20px">🎟</div><b>${t("promoT")||"Промокоды"}</b><div class="mut" style="font-size:12px">${pr.length}</div></div>
+   <div class="card" style="padding:14px;margin:0" onclick="SVC_TAB='luck';svc()"><div style="font-size:20px">🎰</div><b>Чархи бонус</b><div class="mut" style="font-size:12px">${LP.length}</div></div>
+  </div>
+  <button class="btn g" style="margin-top:10px" onclick="SVC_TAB='settings';svc()">⚙️ Настройки и архив</button>`;
+ }else if(SVC_TAB==="pay"){
+  body=svcBack(`💳 ${t("pmT")||"Оплата"}`)+
+   `<div class="card" style="cursor:default"><label style="margin-top:0">${t("s_payT")}</label><textarea id="pay" placeholder="${t("s_payPh")}">${esc(st.pay_info||"")}</textarea><label class="chk" style="margin-top:12px"><input type="checkbox" id="pcx" ${st.pay_code!="0"?"checked":""}>${t("s_paycode")}</label><button class="btn" onclick="savePayCfg()">${t("save")}</button></div>`+
+   `<p class="mut">${t("pmT")}</p>${pmList}<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`;
+ }else if(SVC_TAB==="services"){
+  body=svcBack("🛠 Услуги")+`${svcList}<button class="btn" onclick="svcEdit('')">${t("s_new")}</button>`;
+ }else if(SVC_TAB==="promos"){
+  body=svcBack(`🎟 ${t("promoT")||"Промокоды"}`)+
+   `<div class="card" style="cursor:default"><div class="grid"><input id="pcc" placeholder="CODE"><input id="pcp" type="number" min="1" max="90" placeholder="%"></div><input id="pcu" type="number" min="1" placeholder="${t("promoUses")}" style="margin-top:8px"><input id="pcd" type="number" min="1" placeholder="${t("promoDays")}" style="margin-top:8px"><button class="btn g" onclick="promoAdd()">${t("promoAdd")}</button></div>`+
+   prList;
+ }else if(SVC_TAB==="luck"){
+  body=svcBack("🎰 Чархи бонус")+`<div id="lp_box"></div>`;
+ }else{
+  body=svcBack("⚙️ Настройки и архив")+
+   `<div class="card" style="cursor:default"><label style="margin-top:0">${t("s_rules")}</label><textarea id="rl" style="min-height:120px">${esc(st.rules||"")}</textarea><label>${t("s_hours")}</label><input id="hs" value="${esc(st.hours||"")}" placeholder="09:00-22:00"><label>${t("s_away")}</label><textarea id="aw">${esc(st.away||"")}</textarea><label>${t("s_max")}</label><input id="mo" type="number" min="1" value="${esc(st.max_open||3)}"><label>${t("s_chan")}</label><input id="ch" value="${esc(st.channel||"")}" placeholder="@channel"><label>${t("s_store")}</label><input id="sc" value="${esc(st.storage_chat||"")}" placeholder="-1001234567890"><div class="grid"><button class="btn g" onclick="storeTest()">${t("s_test")}</button><button class="btn g" onclick="storeMigrate()">${t("s_migr")}</button></div><p class="mut">${t("s_storeHint")}</p><label class="chk" style="margin-top:12px"><input type="checkbox" id="bz" ${st.busy=="1"?"checked":""}>${t("s_busy")}</label><button class="btn" onclick="setSave()">${t("save")}</button></div>`;
+ }
+
+ A.innerHTML=nav("s")+body;
+ if(SVC_TAB==="luck")renderLP();
+}
 function pmEdit(id){
  const x=PMA.find(z=>z.id==id)||{title:"",country:"",currency:"сомонӣ",rate:1,details:"",active:true,icon:"💳"};
  pmImg=null;
@@ -750,7 +776,8 @@ async function pmSave(id){const title=g("pt1").value.trim();if(!title){g("err").
  try{await api("/api/paymethods/save",{id:id||null,title,icon:g("pt7").value,image:pmImg,clear_image:!!(g("pt8")&&g("pt8").checked),country:g("pt2").value,currency:g("pt3").value,rate:g("pt4").value,details:g("pt5").value,active:g("pt6").checked,use_code:g("pt9").checked});svc()}catch(e){g("err").textContent=errTxt(e)}}
 async function pmTog(id,on){const x=PMA.find(z=>z.id==id);if(!x)return;try{const {image,...rest}=x;await api("/api/paymethods/save",{...rest,active:on});x.active=on}catch(e){toast(errTxt(e),1)}}
 function pmDel(id){ask(t("banAsk"),async ok=>{if(!ok)return;try{await api("/api/paymethods/del",{id});svc()}catch(e){toast(errTxt(e),1)}})}
-async function setSave(){try{await api("/api/settings/save",{values:{pay_info:g("pay").value,rules:g("rl").value,hours:g("hs").value,away:g("aw").value,max_open:g("mo").value,channel:g("ch").value,storage_chat:g("sc").value,pay_code:g("pcx").checked?"1":"0",busy:g("bz").checked?"1":"0"}});toast(t("s_saved"))}catch(e){toast(t("err"),1)}}
+async function savePayCfg(){try{await api("/api/settings/save",{values:{pay_info:g("pay").value,pay_code:g("pcx").checked?"1":"0"}});toast(t("s_saved"))}catch(e){toast(t("err"),1)}}
+async function setSave(){try{await api("/api/settings/save",{values:{rules:g("rl").value,hours:g("hs").value,away:g("aw").value,max_open:g("mo").value,channel:g("ch").value,storage_chat:g("sc").value,busy:g("bz").checked?"1":"0"}});toast(t("s_saved"))}catch(e){toast(t("err"),1)}}
 async function storeTest(){try{await api("/api/settings/save",{values:{storage_chat:g("sc").value}});const r=await api("/api/storage/test");tg.showAlert(t("s_ok")+(r.forum?"":" "+t("s_noForum")))}catch(e){toast(errTxt(e),1)}}
 async function storeMigrate(){let left=1,n=0;try{while(left>0&&n++<60){const r=await api("/api/migrate");left=r.left;if(!r.moved)break}tg.showAlert(left?t("s_left")+" "+left:t("s_done"))}catch(e){toast(errTxt(e),1)}}
 async function promoAdd(){const code=g("pcc").value.trim();if(!code)return;try{await api("/api/promo/save",{code,pct:+g("pcp").value||10,uses:+g("pcu").value||1,days:+g("pcd").value||null});svc()}catch(e){toast(t("err"),1)}}
@@ -763,7 +790,7 @@ const optLine=o=>o.label+" = "+o.price+(o.hours||o.color?" | "+(o.hours||""):"")
 function parseOpts(txt){return txt.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const p=x.split("|").map(z=>z.trim()),m=p[0].match(/^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)$/);if(!m)return null;return{label:m[1].trim(),price:+m[2].replace(",","."),hours:p[1]?+p[1].replace(",","."):0,color:OPC[(p[2]||"").toLowerCase()]||""}}).filter(Boolean)}
 function parseOptsOLD(txt){return txt.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.+?)\s*=\s*(\d+(?:[.,]\d+)?)\s*(?:\|\s*(\d+(?:[.,]\d+)?))?\s*$/);return m?{label:m[1].trim(),price:+m[2].replace(",","."),hours:m[3]?+m[3].replace(",","."):0}:null}).filter(Boolean)}
 const MK=/\((ихтиёрӣ|аз|то|шумора)\)\s*$/,RL={"аз":"from","то":"to","шумора":"count"},RB={from:"аз",to:"то",count:"шумора"};
-function parseLine(x){let opt=false,role=null,l=x.trim(),m;while((m=l.match(MK))){if(m[1]=="ихтиёрӣ")opt=true;else role=RL[m[1]];l=l.replace(MK,"").trim()}return{label:l,opt,role}}
+function parseLine(x){let opt=false,role=null,l=x.trim(),m;while((m=l.match(MK))){if(m[1]=="ихтиёрӣ")opt=true;else role=RL[m.1];l=l.replace(MK,"").trim()}return{label:l,opt,role}}
 const fmtLine=f=>f.label+(f.role?" ("+RB[f.role]+")":"")+(f.opt?" (ихтиёрӣ)":"");
 function svcEdit(key){
  const s=SVC[key]||{name:"",icon:"🛠️",price:"",unit_price:"",fields:[{label:"Тафсилот / Подробности",type:"text"}],active:true,acc:false};
@@ -789,10 +816,9 @@ async function svcSave(key){
  try{await api("/api/services/save",{key,name,icon:g("svi").value.trim(),price:g("svp").value,unit_price:g("svu").value,fields,options:parseOpts(g("svo").value),acc:g("sva").checked,active:g("svt").checked,image:svImg,clear_image:!!(g("svc2")&&g("svc2").checked)});
   await loadSvc();svc()}catch(e){g("err").textContent=t("err")}
 }
-["send","payRc","finish","addRes","rev","say","annSend","profSave","svcSave","promoAdd","promoDel","pmSave","setSave","storeTest","storeMigrate","setLoyal","shareCh","annDel"].forEach(n=>{
+["send","payRc","finish","addRes","rev","say","annSend","profSave","svcSave","promoAdd","promoDel","pmSave","savePayCfg","setSave","storeTest","storeMigrate","setLoyal","shareCh","annDel","lpSave"].forEach(n=>{
  const f=window[n];if(typeof f!="function")return;
  window[n]=function(...a){const k=n+JSON.stringify(a);if(B[k])return;B[k]=1;let r;try{r=f.apply(this,a)}catch(e){delete B[k];throw e}Promise.resolve(r).finally(()=>delete B[k]);return r}});
-
 /* ---------- навсозии худкор: рӯйхат ва тафсилот бе пахши тугма нав мешаванд ---------- */
 async function refresh(){
  if(document.hidden||!me)return;
