@@ -734,11 +734,9 @@ async function svc(){
    <div class="card" style="padding:14px;margin:0" onclick="SVC_TAB='luck';svc()"><div style="font-size:20px">🎰</div><b>Чархи бонус</b><div class="mut" style="font-size:12px">${LP.length}</div></div>
   </div>
   <button class="btn g" style="margin-top:10px" onclick="SVC_TAB='settings';svc()">⚙️ Настройки и архив</button>`;
- }else if(SVC_TAB==="pay"){
+}else if(SVC_TAB==="pay"){
   body=svcBack(`💳 ${t("pmT")||"Оплата"}`)+
-   `<div class="card" style="cursor:default"><label style="margin-top:0">${t("s_payT")}</label><textarea id="pay" placeholder="${t("s_payPh")}">${esc(st.pay_info||"")}</textarea><label class="chk" style="margin-top:12px"><input type="checkbox" id="pcx" ${st.pay_code!="0"?"checked":""}>${t("s_paycode")}</label><button class="btn" onclick="savePayCfg()">${t("save")}</button></div>`+
-   `<p class="mut">${t("pmT")}</p>${pmList}<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`;
- }else if(SVC_TAB==="services"){
+   `<p class="mut">${t("pmT")}</p>${pmList}<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`; }else if(SVC_TAB==="services"){
   body=svcBack("🛠 Услуги")+`${svcList}<button class="btn" onclick="svcEdit('')">${t("s_new")}</button>`;
  }else if(SVC_TAB==="promos"){
   body=svcBack(`🎟 ${t("promoT")||"Промокоды"}`)+
