@@ -736,8 +736,7 @@ async function svc(){
   <button class="btn g" style="margin-top:10px" onclick="SVC_TAB='settings';svc()">⚙️ Настройки и архив</button>`;
 }else if(SVC_TAB==="pay"){
   body=svcBack(`💳 ${t("pmT")||"Оплата"}`)+
-   `<p class="mut">${t("pmT")}</p>${pmList}<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`; }else if(SVC_TAB==="services"){
-  body=svcBack("🛠 Услуги")+`${svcList}<button class="btn" onclick="svcEdit('')">${t("s_new")}</button>`;
+   `<p class="mut">${t("pmT")}</p>${pmList}<button class="btn g" onclick="pmEdit(0)">${t("pmNew")}</button>`;
  }else if(SVC_TAB==="promos"){
   body=svcBack(`🎟 ${t("promoT")||"Промокоды"}`)+
    `<div class="card" style="cursor:default"><div class="grid"><input id="pcc" placeholder="CODE"><input id="pcp" type="number" min="1" max="90" placeholder="%"></div><input id="pcu" type="number" min="1" placeholder="${t("promoUses")}" style="margin-top:8px"><input id="pcd" type="number" min="1" placeholder="${t("promoDays")}" style="margin-top:8px"><button class="btn g" onclick="promoAdd()">${t("promoAdd")}</button></div>`+
